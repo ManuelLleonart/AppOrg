@@ -9,9 +9,27 @@ import { ChessTab } from "./components/ChessTab";
 import { useChessTimer } from "./hooks/useChessTimer";
 import { PlannerProvider } from "./hooks/PlannerContext";
 
+const PREFERRED_VERCEL_HOST = "2026-04-22-c-digo-completo-panel-pe.vercel.app";
+const STABLE_VERCEL_HOSTS = new Set([
+  PREFERRED_VERCEL_HOST,
+  "2026-04-22-c-digo-completo-panel-manuellleonart-8612s-projects.vercel.app",
+]);
+
 export default function App() {
   const [dark, setDark] = useState<boolean>(() => loadLocal(STORAGE_KEYS.theme, false));
   const chessTimer = useChessTimer();
+
+  useEffect(() => {
+    const { hostname, pathname, search, hash, protocol } = window.location;
+    const isVercelHost = hostname.endsWith(".vercel.app");
+    const isStableHost = STABLE_VERCEL_HOSTS.has(hostname);
+
+    // Redirect deployment-specific URLs to a stable alias so localStorage survives redeploys.
+    if (isVercelHost && !isStableHost) {
+      const nextUrl = `${protocol}//${PREFERRED_VERCEL_HOST}${pathname}${search}${hash}`;
+      window.location.replace(nextUrl);
+    }
+  }, []);
 
   useEffect(() => {
     saveLocal(STORAGE_KEYS.theme, dark);
