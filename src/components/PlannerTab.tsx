@@ -124,6 +124,23 @@ export function PlannerTab() {
     [planner.stats]
   );
 
+  const recentTaskCounts = useMemo(() => {
+    const end = toISODate(new Date());
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - 6);
+    const start = toISODate(startDate);
+    const counts = new Map<string, number>();
+
+    Object.entries(planner.completedTasks ?? {}).forEach(([date, entries]) => {
+      if (date < start || date > end) return;
+      entries.forEach(({ label }) => counts.set(label, (counts.get(label) ?? 0) + 1));
+    });
+
+    return [...counts.entries()].sort(([labelA, countA], [labelB, countB]) =>
+      countB === countA ? labelA.localeCompare(labelB, "es") : countB - countA
+    );
+  }, [planner.completedTasks]);
+
   const handleDayChange = (day: string) => {
     setSelectedDay(day);
     setSelectedDate((prev) => dateForDayInSameWeek(prev, day));
@@ -143,7 +160,13 @@ export function PlannerTab() {
       setEditingTask(null);
       return;
     }
-    editTask(selectedDay, editingTask.id, editingTask.time.trim() || "—", editingTask.task.trim());
+    editTask(
+      selectedDay,
+      editingTask.id,
+      editingTask.time.trim() || "—",
+      editingTask.task.trim(),
+      selectedDate
+    );
     setEditingTask(null);
   };
 
@@ -473,6 +496,31 @@ export function PlannerTab() {
                 ))}
               </div>
             </ScrollArea>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Tareas cumplidas · últimos 7 días</p>
+            {recentTaskCounts.length === 0 ? (
+              <div className="rounded-xl bg-slate-100 px-3 py-3 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                Aún no has completado tareas durante este periodo.
+              </div>
+            ) : (
+              <ScrollArea className="h-[150px]">
+                <div className="space-y-1.5 pr-3">
+                  {recentTaskCounts.map(([label, count]) => (
+                    <div
+                      key={label}
+                      className="flex items-center justify-between rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <span className="truncate pr-3">{label}</span>
+                      <span className="shrink-0 font-semibold">
+                        {count} {count === 1 ? "vez" : "veces"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
           </div>
 
           <div className="space-y-2">

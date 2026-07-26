@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   DEFAULT_PLANNER,
   DEFAULT_SCHEDULE,
+  type CompletedTaskEntry,
   type DailyStat,
   type EnergyLevel,
   type PlannerState,
@@ -28,6 +29,10 @@ function normalizePlannerState(raw: unknown): PlannerState {
     stats:
       base.stats && typeof base.stats === "object"
         ? (base.stats as Record<string, DailyStat>)
+        : {},
+    completedTasks:
+      base.completedTasks && typeof base.completedTasks === "object"
+        ? (base.completedTasks as Record<string, CompletedTaskEntry[]>)
         : {},
     lastResetDate: typeof base.lastResetDate === "string" ? base.lastResetDate : "",
   };
@@ -80,11 +85,23 @@ export function usePlanner() {
 
   const toggleTask = useCallback((day: string, id: string, dateKey?: string) => {
     setPlanner((prev) => {
+      const task = prev.schedule[day].find((t) => t.id === id);
+      if (!task) return prev;
       const updatedDay = prev.schedule[day].map((t) => (t.id === id ? { ...t, done: !t.done } : t));
+      const completedForDate = dateKey ? prev.completedTasks[dateKey] ?? [] : [];
+      const updatedCompletedForDate = task.done
+        ? completedForDate.filter((entry) => entry.taskId !== id)
+        : [
+            ...completedForDate.filter((entry) => entry.taskId !== id),
+            { taskId: id, label: task.task },
+          ];
       return {
         ...prev,
         schedule: { ...prev.schedule, [day]: updatedDay },
         stats: updateStatsForDate(prev.stats, dateKey, updatedDay),
+        completedTasks: dateKey
+          ? { ...prev.completedTasks, [dateKey]: updatedCompletedForDate }
+          : prev.completedTasks,
       };
     });
   }, []);
@@ -106,19 +123,33 @@ export function usePlanner() {
     });
   }, []);
 
-  const editTask = useCallback((day: string, id: string, time: string, task: string) => {
-    setPlanner((prev) => ({
-      ...prev,
-      schedule: {
-        ...prev.schedule,
-        [day]: prev.schedule[day].map((t) => (t.id === id ? { ...t, time, task } : t)),
-      },
-    }));
+  const editTask = useCallback((day: string, id: string, time: string, task: string, dateKey?: string) => {
+    setPlanner((prev) => {
+      const currentTask = prev.schedule[day].find((t) => t.id === id);
+      const completedForDate = dateKey ? prev.completedTasks[dateKey] ?? [] : [];
+      return {
+        ...prev,
+        schedule: {
+          ...prev.schedule,
+          [day]: prev.schedule[day].map((t) => (t.id === id ? { ...t, time, task } : t)),
+        },
+        completedTasks:
+          dateKey && currentTask?.done
+            ? {
+                ...prev.completedTasks,
+                [dateKey]: completedForDate.map((entry) =>
+                  entry.taskId === id ? { ...entry, label: task } : entry
+                ),
+              }
+            : prev.completedTasks,
+      };
+    });
   }, []);
 
   const deleteTask = useCallback((day: string, id: string, dateKey?: string) => {
     setPlanner((prev) => {
       const updatedDay = prev.schedule[day].filter((t) => t.id !== id);
+      const completedForDate = dateKey ? prev.completedTasks[dateKey] ?? [] : [];
       return {
         ...prev,
         schedule: {
@@ -126,6 +157,12 @@ export function usePlanner() {
           [day]: updatedDay,
         },
         stats: updateStatsForDate(prev.stats, dateKey, updatedDay),
+        completedTasks: dateKey
+          ? {
+              ...prev.completedTasks,
+              [dateKey]: completedForDate.filter((entry) => entry.taskId !== id),
+            }
+          : prev.completedTasks,
       };
     });
   }, []);
@@ -133,6 +170,8 @@ export function usePlanner() {
   const resetDayTasks = useCallback((day: string, dateKey?: string) => {
     setPlanner((prev) => {
       const updatedDay = prev.schedule[day].map((t) => ({ ...t, done: false }));
+      const taskIds = new Set(prev.schedule[day].map((task) => task.id));
+      const completedForDate = dateKey ? prev.completedTasks[dateKey] ?? [] : [];
       return {
         ...prev,
         schedule: {
@@ -140,6 +179,12 @@ export function usePlanner() {
           [day]: updatedDay,
         },
         stats: updateStatsForDate(prev.stats, dateKey, updatedDay),
+        completedTasks: dateKey
+          ? {
+              ...prev.completedTasks,
+              [dateKey]: completedForDate.filter((entry) => !taskIds.has(entry.taskId)),
+            }
+          : prev.completedTasks,
       };
     });
   }, []);

@@ -32,11 +32,17 @@ export interface DailyStat {
   total: number;
 }
 
+export interface CompletedTaskEntry {
+  taskId: string;
+  label: string;
+}
+
 export interface PlannerState {
   schedule: Record<string, ScheduleItem[]>;
   fatigue: Record<string, EnergyLevel | undefined>;
   fatigueNotes: Record<string, string>;
   stats: Record<string, DailyStat>;
+  completedTasks: Record<string, CompletedTaskEntry[]>;
   lastResetDate: string;
 }
 
@@ -87,6 +93,7 @@ export const DEFAULT_PLANNER: PlannerState = {
   fatigue: {},
   fatigueNotes: {},
   stats: {},
+  completedTasks: {},
   lastResetDate: "",
 };
 
