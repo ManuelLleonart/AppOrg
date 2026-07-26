@@ -46,9 +46,21 @@ function updateStatsForDate(
 }
 
 export function usePlanner() {
-  const [planner, setPlanner] = useState<PlannerState>(() =>
-    normalizePlannerState(loadLocal(STORAGE_KEYS.planner, DEFAULT_PLANNER))
-  );
+  const [planner, setPlanner] = useState<PlannerState>(() => {
+    const current = loadLocal<PlannerState | null>(STORAGE_KEYS.planner, null);
+    if (current) return normalizePlannerState(current);
+
+    const legacy = normalizePlannerState(
+      loadLocal(STORAGE_KEYS.legacyPlanner, DEFAULT_PLANNER)
+    );
+
+    // Adopt the new weekly plan while preserving retrospective history.
+    return {
+      ...legacy,
+      schedule: DEFAULT_SCHEDULE,
+      lastResetDate: "",
+    };
+  });
 
   useEffect(() => {
     saveLocal(STORAGE_KEYS.planner, planner);
